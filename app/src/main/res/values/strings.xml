@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Class 9 Guru</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_halwa">Math Halwa</string>
+    <string name="nav_quiz">Quiz</string>
+    <string name="nav_fun">Fun Zone</string>
+</resources>
