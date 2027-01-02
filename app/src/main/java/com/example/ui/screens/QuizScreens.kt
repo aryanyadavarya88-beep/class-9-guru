@@ -81,6 +81,7 @@ import com.example.ui.theme.SuccessGreenTint
 fun QuizHubScreen(
     uiState: StudyUiState,
     onStartQuiz: (SubjectId?) -> Unit,
+    onResetDeck: (SubjectId?) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -98,16 +99,38 @@ fun QuizHubScreen(
                     .fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Text(
-                    text = "Quiz Test Center",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Har subject ka alag test — turant explanation aur XP pao!",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = "Quiz Test Center",
+                            style = MaterialTheme.typography.displaySmall,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "${StudyContentCatalog.allQuizzes.size} total Qs — pehle naye sawal, bina repeat ke!",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (uiState.seenQuizIds.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = { onResetDeck(null) },
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("quiz_reset_all_btn")
+                        ) {
+                            Icon(Icons.Rounded.Replay, contentDescription = "Reset all quiz questions", modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.size(4.dp))
+                            Text("Reset", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
             }
         }
 
@@ -149,9 +172,11 @@ fun QuizHubScreen(
                             modifier = Modifier.size(28.dp)
                         )
                     }
+                    val totalAll = StudyContentCatalog.allQuizzes.size
+                    val unseenAll = uiState.unseenQuestionsCount(null)
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "ALL SUBJECTS • 12 QUESTIONS",
+                            text = "ALL SUBJECTS • $unseenAll / $totalAll NAYE Qs",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = HalwaCream
                         )
@@ -161,7 +186,8 @@ fun QuizHubScreen(
                             color = Color.White
                         )
                         Text(
-                            text = if (mixedBest != null) "Best Score: $mixedBest%" else "Test karo apni poori tayyari!",
+                            text = if (mixedBest != null) "Best Score: $mixedBest% • Fresh 10 Qs har baar"
+                            else "Bina repeat wale shuffled sawal!",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.9f)
                         )
@@ -183,6 +209,7 @@ fun QuizHubScreen(
         // Per-Subject Quiz Buttons
         items(SubjectId.entries, key = { it.name }) { subject ->
             val qCount = StudyContentCatalog.quizzesFor(subject).size
+            val unseen = uiState.unseenQuestionsCount(subject)
             val best = uiState.bestScorePercent(subject.name)
             val attempts = uiState.attemptsCount(subject.name)
             Card(
@@ -200,7 +227,7 @@ fun QuizHubScreen(
                         .fillMaxWidth()
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -222,21 +249,43 @@ fun QuizHubScreen(
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        Surface(
+                            color = if (unseen > 0) SuccessGreenTint else HalwaCream,
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = if (unseen > 0) "$unseen / $qCount Naye Qs Baaki" else "All $qCount Done • Reset Ready",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (unseen > 0) SuccessGreen else OnHalwaCream,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
                         Text(
-                            text = if (best != null) "$qCount Qs • Best: $best% ($attempts tries)"
-                            else "$qCount Important MCQs • Explanations",
+                            text = if (best != null) "Best: $best% ($attempts tries)"
+                            else "Instant explanation + hints",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Button(
-                        onClick = { onStartQuiz(subject) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = subject.accentColor),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                        modifier = Modifier.height(48.dp)
-                    ) {
-                        Text("Start")
+                    if (unseen == 0) {
+                        OutlinedButton(
+                            onClick = { onResetDeck(subject) },
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Text("Reset")
+                        }
+                    } else {
+                        Button(
+                            onClick = { onStartQuiz(subject) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = subject.accentColor),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Text("Start")
+                        }
                     }
                 }
             }
@@ -255,15 +304,19 @@ private data class WrongAnswerRecord(
 @Composable
 fun QuizPlayScreen(
     subjectId: SubjectId?,
+    seenIds: Set<String>,
     onBack: () -> Unit,
-    onQuizFinished: (score: Int, total: Int) -> Unit
+    onQuizFinished: (score: Int, total: Int, answered: List<QuizQuestion>) -> Unit,
+    onResetDeck: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
     var replayKey by remember { mutableIntStateOf(0) }
-    val questions = remember(subjectId, replayKey) {
-        StudyContentCatalog.quizzesFor(subjectId).shuffled()
+    val batchPair = remember(subjectId, replayKey) {
+        StudyContentCatalog.nextFreshQuizBatch(subjectId, seenIds, batchSize = 10)
     }
+    val questions = batchPair.first
+    val cycledBack = batchPair.second
     var currentIndex by remember(replayKey) { mutableIntStateOf(0) }
     var selectedOption by remember(currentIndex, replayKey) { mutableStateOf<Int?>(null) }
     var score by remember(replayKey) { mutableIntStateOf(0) }
@@ -404,7 +457,22 @@ fun QuizPlayScreen(
                                 ) {
                                     Icon(Icons.Rounded.Replay, null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.size(6.dp))
-                                    Text("Dobara")
+                                    Text("Naye 10 Qs")
+                                }
+                            }
+                            if (cycledBack) {
+                                OutlinedButton(
+                                    onClick = {
+                                        onResetDeck()
+                                        replayKey++
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("quiz_reset_deck_btn"),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text("Reset Deck & Restart Fresh")
                                 }
                             }
                         }
@@ -493,6 +561,39 @@ fun QuizPlayScreen(
                             color = accent,
                             trackColor = accent.copy(alpha = 0.16f)
                         )
+                        if (cycledBack) {
+                            Surface(
+                                color = HalwaCream,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Saare sawal ho gaye! Fresh shuffled round.",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = OnHalwaCream,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    androidx.compose.material3.TextButton(
+                                        onClick = {
+                                            onResetDeck()
+                                            replayKey++
+                                        },
+                                        modifier = Modifier.height(48.dp)
+                                    ) {
+                                        Text(
+                                            text = "Reset",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = HalwaAmber
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -678,7 +779,7 @@ fun QuizPlayScreen(
                                     finished = true
                                     if (!resultSaved) {
                                         resultSaved = true
-                                        onQuizFinished(score, questions.size)
+                                        onQuizFinished(score, questions.size, questions)
                                     }
                                 }
                             },

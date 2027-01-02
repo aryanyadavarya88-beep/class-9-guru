@@ -29,11 +29,35 @@ interface StudyDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertQuizAttempt(attempt: QuizAttemptEntity)
 
+    @Query("SELECT * FROM seen_quiz_questions")
+    fun observeSeenQuizQuestions(): Flow<List<SeenQuizQuestionEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSeenQuizQuestions(items: List<SeenQuizQuestionEntity>)
+
+    @Query("DELETE FROM seen_quiz_questions WHERE subjectKey = :subjectKey")
+    suspend fun clearSeenForSubject(subjectKey: String)
+
+    @Query("DELETE FROM seen_quiz_questions")
+    suspend fun clearAllSeenQuestions()
+
     @Query("SELECT * FROM flashcard_mastery")
     fun observeFlashcardMastery(): Flow<List<FlashcardMasteryEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertFlashcardMastery(entity: FlashcardMasteryEntity)
+
+    @Query("SELECT * FROM offline_videos ORDER BY createdAt DESC")
+    fun observeOfflineVideos(): Flow<List<OfflineVideoEntity>>
+
+    @Query("SELECT * FROM offline_videos WHERE id = :id LIMIT 1")
+    suspend fun getOfflineVideo(id: String): OfflineVideoEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertOfflineVideo(video: OfflineVideoEntity)
+
+    @Query("DELETE FROM offline_videos WHERE id = :id")
+    suspend fun deleteOfflineVideo(id: String)
 
     @Query("SELECT * FROM user_stats WHERE id = 1 LIMIT 1")
     fun observeUserStats(): Flow<UserStatsEntity?>

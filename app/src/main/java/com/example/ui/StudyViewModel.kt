@@ -5,11 +5,15 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppDatabase
 import com.example.data.ChapterProgressEntity
-import com.example.data.HalwaProgressEntity
+import com.example.data.OfflineVideoEntity
 import com.example.data.QuizAttemptEntity
+import com.example.data.QuizQuestion
+import com.example.data.StudyLanguage
 import com.example.data.StudyRepository
 import com.example.data.SubjectId
 import com.example.data.UserStatsEntity
+import com.example.data.content.StudyContentCatalog
+import com.example.video.OfflineVideoManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,14 +35,22 @@ sealed interface AppDestination {
     data class ChapterReader(val chapterId: String) : AppDestination
     data class HalwaLessonDetail(val lessonId: String) : AppDestination
     data class QuizPlay(val subjectId: SubjectId?) : AppDestination
+    data object GrammarLab : AppDestination
+    data class GrammarDetail(val chapterId: String) : AppDestination
+    data object VideoLibrary : AppDestination
+    data class WhiteboardPlayer(val chapterId: String) : AppDestination
+    data class LocalVideoPlayer(val videoId: String) : AppDestination
 }
 
 data class StudyUiState(
     val chapterProgressMap: Map<String, ChapterProgressEntity> = emptyMap(),
     val completedHalwaIds: Set<String> = emptySet(),
     val quizAttempts: List<QuizAttemptEntity> = emptyList(),
+    val seenQuizIds: Set<String> = emptySet(),
+    val offlineVideos: List<OfflineVideoEntity> = emptyList(),
     val masteredFlashcardIds: Set<String> = emptySet(),
     val stats: UserStatsEntity = UserStatsEntity(),
+    val preferredLanguage: StudyLanguage = StudyLanguage.HINGLISH,
     val toastMessage: String? = null
 ) {
     fun completedChaptersCount(subject: SubjectId? = null): Int {
@@ -55,6 +67,11 @@ data class StudyUiState(
 
     fun attemptsCount(subjectKey: String): Int =
         quizAttempts.count { it.subjectKey == subjectKey }
+
+    fun unseenQuestionsCount(subject: SubjectId?): Int {
+        val pool = StudyContentCatalog.poolFor(subject)
+        return pool.count { !seenQuizIds.contains(it.id) }
+    }
 }
 
 private fun SubjectId.prefixKey(): String = when (this) {
@@ -75,24 +92,38 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
     private val _backStack = MutableStateFlow<List<AppDestination>>(listOf(AppDestination.Root))
     val backStack: StateFlow<List<AppDestination>> = _backStack.asStateFlow()
 
+    private val _preferredLanguage = MutableStateFlow(StudyLanguage.HINGLISH)
     private val _toastMessage = MutableStateFlow<String?>(null)
 
-    val uiState: StateFlow<StudyUiState> = combine(
+    private val baseDataFlow = combine(
         repository.chapterProgressFlow,
         repository.halwaProgressFlow,
         repository.quizAttemptsFlow,
-        repository.flashcardMasteryFlow,
-        repository.userStatsFlow
-    ) { chapters, halwa, quizzes, flashcards, stats ->
+        repository.seenQuizQuestionsFlow,
+        repository.flashcardMasteryFlow
+    ) { chapters, halwa, quizzes, seen, flashcards ->
         StudyUiState(
             chapterProgressMap = chapters.associateBy { it.chapterId },
             completedHalwaIds = halwa.filter { it.isCompleted }.map { it.lessonId }.toSet(),
             quizAttempts = quizzes,
-            masteredFlashcardIds = flashcards.filter { it.mastered }.map { it.flashcardId }.toSet(),
-            stats = stats ?: UserStatsEntity()
+            seenQuizIds = seen.map { it.questionId }.toSet(),
+            masteredFlashcardIds = flashcards.filter { it.mastered }.map { it.flashcardId }.toSet()
         )
-    }.combine(_toastMessage) { state, toast ->
-        state.copy(toastMessage = toast)
+    }
+
+    val uiState: StateFlow<StudyUiState> = combine(
+        baseDataFlow,
+        repository.offlineVideosFlow,
+        repository.userStatsFlow,
+        _preferredLanguage,
+        _toastMessage
+    ) { base, offlineVideos, stats, lang, toast ->
+        base.copy(
+            offlineVideos = offlineVideos,
+            stats = stats ?: UserStatsEntity(),
+            preferredLanguage = lang,
+            toastMessage = toast
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -102,6 +133,10 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
     fun selectTab(tab: BottomTab) {
         _selectedTab.value = tab
         _backStack.value = listOf(AppDestination.Root)
+    }
+
+    fun selectLanguage(lang: StudyLanguage) {
+        _preferredLanguage.value = lang
     }
 
     fun navigateTo(destination: AppDestination) {
@@ -146,11 +181,19 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun saveQuizResult(subjectId: SubjectId?, score: Int, total: Int) {
+    fun saveQuizResult(subjectId: SubjectId?, score: Int, total: Int, answeredQuestions: List<QuizQuestion>) {
         val key = subjectId?.name ?: "MIXED"
         viewModelScope.launch {
+            repository.markQuestionsSeen(answeredQuestions)
             val xp = repository.saveQuizAttempt(key, score, total)
             showToast("Quiz complete! +$xp XP earned 🏆")
+        }
+    }
+
+    fun resetQuizDeck(subjectId: SubjectId?) {
+        viewModelScope.launch {
+            repository.resetSeenQuestions(subjectId)
+            showToast("Fresh question deck reset ho gaya! 🔄")
         }
     }
 
@@ -165,6 +208,20 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.recordFunGameWin(bonusXp)
             showToast("Champion! +$bonusXp XP 🎉")
+        }
+    }
+
+    fun saveOfflineVideo(video: OfflineVideoEntity) {
+        viewModelScope.launch {
+            repository.upsertOfflineVideo(video)
+        }
+    }
+
+    fun deleteOfflineVideo(video: OfflineVideoEntity) {
+        viewModelScope.launch {
+            OfflineVideoManager.deleteLocalFile(video.localFilePath)
+            repository.deleteOfflineVideo(video.id)
+            showToast("Video delete ho gaya.")
         }
     }
 

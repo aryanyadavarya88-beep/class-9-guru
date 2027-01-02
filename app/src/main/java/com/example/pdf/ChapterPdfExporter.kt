@@ -15,6 +15,7 @@ import android.text.TextPaint
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.FileProvider
 import com.example.data.ChapterNote
+import com.example.data.StudyLanguage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -28,7 +29,11 @@ object ChapterPdfExporter {
     private const val CONTENT_WIDTH = (PAGE_WIDTH - MARGIN_X * 2).toInt()
     private const val BOTTOM_LIMIT = PAGE_HEIGHT - 54f
 
-    suspend fun generateChapterPdfFile(context: Context, chapter: ChapterNote): File =
+    suspend fun generateChapterPdfFile(
+        context: Context,
+        chapter: ChapterNote,
+        language: StudyLanguage = StudyLanguage.HINGLISH
+    ): File =
         withContext(Dispatchers.IO) {
             val outDir = File(context.cacheDir, "pdfs").apply { mkdirs() }
             val safeName = chapter.title.lowercase()
@@ -151,8 +156,18 @@ object ChapterPdfExporter {
                 color = Color.parseColor("#1F2937")
                 textSize = 11f
             }
+            val summaryText = when (language) {
+                StudyLanguage.HINGLISH -> chapter.quickSummary
+                StudyLanguage.HINDI -> chapter.hindiSummary.ifBlank { chapter.quickSummary }
+                StudyLanguage.ENGLISH -> chapter.englishSummary.ifBlank { chapter.quickSummary }
+            }
+            val summaryHeader = when (language) {
+                StudyLanguage.HINGLISH -> "EK NAZAR MEIN (QUICK SUMMARY)"
+                StudyLanguage.HINDI -> "एक नज़र में (हिंदी सारांश)"
+                StudyLanguage.ENGLISH -> "QUICK SUMMARY (ENGLISH)"
+            }
             val sumLayout = StaticLayout.Builder.obtain(
-                chapter.quickSummary, 0, chapter.quickSummary.length, summaryTextPaint, CONTENT_WIDTH - 28
+                summaryText, 0, summaryText.length, summaryTextPaint, CONTENT_WIDTH - 28
             ).setLineSpacing(2f, 1.18f).build()
             val boxH = sumLayout.height + 34f
             bgPaint.color = Color.parseColor("#FAF7F2")
@@ -163,7 +178,7 @@ object ChapterPdfExporter {
                 textSize = 10f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
-            canvas.drawText("EK NAZAR MEIN (QUICK SUMMARY)", MARGIN_X + 14f, y + 18f, headPaint)
+            canvas.drawText(summaryHeader, MARGIN_X + 14f, y + 18f, headPaint)
             canvas.save()
             canvas.translate(MARGIN_X + 14f, y + 25f)
             sumLayout.draw(canvas)
@@ -214,6 +229,24 @@ object ChapterPdfExporter {
                 y += 12f
             }
 
+            // Extra Solved Examples
+            if (chapter.extraExamples.isNotEmpty()) {
+                ensureSpace(64f)
+                drawWrapped("EXTRA SOLVED EXAMPLES (${chapter.extraExamples.size})", MARGIN_X, CONTENT_WIDTH, 12.5f, accentArgb, bold = true)
+                y += 6f
+                chapter.extraExamples.forEachIndexed { idx, ex ->
+                    ensureSpace(50f)
+                    drawWrapped("Ex ${idx + 1}: ${ex.title}", MARGIN_X, CONTENT_WIDTH, 11f, Color.parseColor("#111827"), bold = true)
+                    y += 2f
+                    drawWrapped(ex.detail, MARGIN_X + 10f, CONTENT_WIDTH - 12, 10.5f, Color.parseColor("#374151"))
+                    if (ex.hindiNote.isNotBlank() && language != StudyLanguage.ENGLISH) {
+                        y += 2f
+                        drawWrapped("Note: ${ex.hindiNote}", MARGIN_X + 10f, CONTENT_WIDTH - 12, 10f, Color.parseColor("#4B5563"))
+                    }
+                    y += 8f
+                }
+            }
+
             // Important Q&A
             if (chapter.importantQuestions.isNotEmpty()) {
                 ensureSpace(64f)
@@ -233,8 +266,18 @@ object ChapterPdfExporter {
                 color = Color.parseColor("#78350F")
                 textSize = 11f
             }
+            val trickText = when (language) {
+                StudyLanguage.HINGLISH -> chapter.memoryTrick
+                StudyLanguage.HINDI -> chapter.hindiTrick.ifBlank { chapter.memoryTrick }
+                StudyLanguage.ENGLISH -> chapter.englishTrick.ifBlank { chapter.memoryTrick }
+            }
+            val trickHeader = when (language) {
+                StudyLanguage.HINGLISH -> "YAAD RAKHNE KI TRICK"
+                StudyLanguage.HINDI -> "याद रखने की ट्रिक"
+                StudyLanguage.ENGLISH -> "MEMORY TRICK"
+            }
             val trickLayout = StaticLayout.Builder.obtain(
-                chapter.memoryTrick, 0, chapter.memoryTrick.length, trickTp, CONTENT_WIDTH - 28
+                trickText, 0, trickText.length, trickTp, CONTENT_WIDTH - 28
             ).setLineSpacing(2f, 1.15f).build()
             val th = trickLayout.height + 34f
             ensureSpace(th + 8f)
@@ -245,7 +288,7 @@ object ChapterPdfExporter {
                 textSize = 10f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
-            canvas.drawText("YAAD RAKHNE KI TRICK", MARGIN_X + 14f, y + 18f, thPaint)
+            canvas.drawText(trickHeader, MARGIN_X + 14f, y + 18f, thPaint)
             canvas.save()
             canvas.translate(MARGIN_X + 14f, y + 25f)
             trickLayout.draw(canvas)

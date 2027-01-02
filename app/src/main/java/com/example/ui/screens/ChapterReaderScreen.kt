@@ -62,9 +62,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.ChapterNote
+import com.example.data.StudyLanguage
 import com.example.data.SubjectId
 import com.example.pdf.ChapterPdfExporter
 import com.example.ui.components.ImportanceBadge
+import com.example.ui.components.LanguageSwitcherBar
+import com.example.ui.components.VideoLectureButton
 import com.example.ui.components.adaptiveTint
 import com.example.ui.theme.HalwaAmber
 import com.example.ui.theme.HalwaCream
@@ -78,12 +81,15 @@ import java.io.File
 @Composable
 fun ChapterReaderScreen(
     chapter: ChapterNote,
+    selectedLanguage: StudyLanguage,
+    onSelectLanguage: (StudyLanguage) -> Unit,
     isBookmarked: Boolean,
     isCompleted: Boolean,
     onBack: () -> Unit,
     onToggleBookmark: () -> Unit,
     onToggleComplete: () -> Unit,
     onStartQuiz: (SubjectId) -> Unit,
+    onOpenInAppVideo: (String) -> Unit = {},
     onMessage: (String) -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -186,7 +192,7 @@ fun ChapterReaderScreen(
                             isExporting = true
                             scope.launch {
                                 runCatching {
-                                    ChapterPdfExporter.generateChapterPdfFile(context, chapter)
+                                    ChapterPdfExporter.generateChapterPdfFile(context, chapter, selectedLanguage)
                                 }.onSuccess { file ->
                                     pendingPdfFile = file
                                     val fileName = "Class9_${chapter.subjectId.shortCode}_Ch${chapter.chapterNumber}.pdf"
@@ -214,7 +220,7 @@ fun ChapterReaderScreen(
                             isExporting = true
                             scope.launch {
                                 runCatching {
-                                    val file = ChapterPdfExporter.generateChapterPdfFile(context, chapter)
+                                    val file = ChapterPdfExporter.generateChapterPdfFile(context, chapter, selectedLanguage)
                                     ChapterPdfExporter.sharePdfFile(context, file, chapter.title)
                                 }.onFailure {
                                     onMessage("PDF share karne mein error aaya.")
@@ -238,6 +244,44 @@ fun ChapterReaderScreen(
                         Spacer(Modifier.size(6.dp))
                         Text("Share PDF", color = chapter.subjectId.accentColor)
                     }
+                }
+            }
+
+            // 3-Language Switcher (Hinglish | हिंदी | English)
+            item {
+                LanguageSwitcherBar(
+                    selected = selectedLanguage,
+                    onSelect = onSelectLanguage,
+                    modifier = Modifier.widthIn(max = 680.dp)
+                )
+            }
+
+            // In-App Offline Video Class & Download MP4 Button
+            item {
+                Button(
+                    onClick = { onOpenInAppVideo(chapter.id) },
+                    modifier = Modifier
+                        .widthIn(max = 680.dp)
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("reader_in_app_video_btn"),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen)
+                ) {
+                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text("Watch & Download Video Class (Offline)")
+                }
+            }
+
+            // Video Lecture Button (YouTube)
+            if (chapter.videoSearchQuery.isNotBlank()) {
+                item {
+                    VideoLectureButton(
+                        title = "Watch ${chapter.title} on YouTube",
+                        query = chapter.videoSearchQuery,
+                        modifier = Modifier.widthIn(max = 680.dp)
+                    )
                 }
             }
 
@@ -317,13 +361,23 @@ fun ChapterReaderScreen(
                                     modifier = Modifier.padding(14.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
+                                    val summaryTitle = when (selectedLanguage) {
+                                        StudyLanguage.HINGLISH -> "EK NAZAR MEIN (HINGLISH SUMMARY)"
+                                        StudyLanguage.HINDI -> "एक नज़र में (हिंदी सारांश)"
+                                        StudyLanguage.ENGLISH -> "QUICK SUMMARY (ENGLISH)"
+                                    }
+                                    val summaryBody = when (selectedLanguage) {
+                                        StudyLanguage.HINGLISH -> chapter.quickSummary
+                                        StudyLanguage.HINDI -> chapter.hindiSummary.ifBlank { chapter.quickSummary }
+                                        StudyLanguage.ENGLISH -> chapter.englishSummary.ifBlank { chapter.quickSummary }
+                                    }
                                     Text(
-                                        text = "EK NAZAR MEIN (QUICK SUMMARY)",
+                                        text = summaryTitle,
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = chapter.subjectId.accentColor
                                     )
                                     Text(
-                                        text = chapter.quickSummary,
+                                        text = summaryBody,
                                         style = MaterialTheme.typography.bodyLarge.copy(fontSize = (15 * textScale).sp),
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
@@ -416,6 +470,62 @@ fun ChapterReaderScreen(
                                 }
                             }
 
+                            // Extra Solved Examples
+                            if (chapter.extraExamples.isNotEmpty()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = when (selectedLanguage) {
+                                            StudyLanguage.HINGLISH -> "Extra Solved Examples (${chapter.extraExamples.size})"
+                                            StudyLanguage.HINDI -> "अतिरिक्त हल किए गए उदाहरण (${chapter.extraExamples.size})"
+                                            StudyLanguage.ENGLISH -> "Extra Solved Examples (${chapter.extraExamples.size})"
+                                        },
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    chapter.extraExamples.forEachIndexed { idx, ex ->
+                                        Surface(
+                                            color = chapter.subjectId.adaptiveTint().copy(alpha = 0.7f),
+                                            shape = RoundedCornerShape(12.dp),
+                                            border = BorderStroke(1.dp, chapter.subjectId.accentColor.copy(alpha = 0.25f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(13.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Example ${idx + 1}: ${ex.title}",
+                                                    style = MaterialTheme.typography.titleSmall.copy(
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = (14.5 * textScale).sp
+                                                    ),
+                                                    color = chapter.subjectId.accentColor
+                                                )
+                                                Text(
+                                                    text = ex.detail,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        fontSize = (14 * textScale).sp,
+                                                        lineHeight = (20 * textScale).sp
+                                                    ),
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                if (ex.hindiNote.isNotBlank() && selectedLanguage != StudyLanguage.ENGLISH) {
+                                                    Text(
+                                                        text = "💡 ${ex.hindiNote}",
+                                                        style = MaterialTheme.typography.bodySmall.copy(
+                                                            fontSize = (13 * textScale).sp,
+                                                            lineHeight = (19 * textScale).sp,
+                                                            fontWeight = FontWeight.Medium
+                                                        ),
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
                             // Important Board Questions
                             if (chapter.importantQuestions.isNotEmpty()) {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -498,13 +608,23 @@ fun ChapterReaderScreen(
                                         modifier = Modifier.size(22.dp)
                                     )
                                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        val trickHeading = when (selectedLanguage) {
+                                            StudyLanguage.HINGLISH -> "YAAD RAKHNE KI TRICK"
+                                            StudyLanguage.HINDI -> "याद रखने की ट्रिक"
+                                            StudyLanguage.ENGLISH -> "MEMORY TRICK"
+                                        }
+                                        val trickBody = when (selectedLanguage) {
+                                            StudyLanguage.HINGLISH -> chapter.memoryTrick
+                                            StudyLanguage.HINDI -> chapter.hindiTrick.ifBlank { chapter.memoryTrick }
+                                            StudyLanguage.ENGLISH -> chapter.englishTrick.ifBlank { chapter.memoryTrick }
+                                        }
                                         Text(
-                                            text = "YAAD RAKHNE KI TRICK",
+                                            text = trickHeading,
                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                             color = HalwaAmber
                                         )
                                         Text(
-                                            text = chapter.memoryTrick,
+                                            text = trickBody,
                                             style = MaterialTheme.typography.bodyLarge.copy(
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = (14.5 * textScale).sp

@@ -56,6 +56,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.HalwaLesson
+import com.example.data.StudyLanguage
+import com.example.ui.components.LanguageSwitcherBar
+import com.example.ui.components.VideoLectureButton
 import com.example.ui.theme.ErrorRose
 import com.example.ui.theme.ErrorRoseTint
 import com.example.ui.theme.HalwaAmber
@@ -69,6 +72,8 @@ import com.example.ui.theme.SuccessGreenTint
 @Composable
 fun HalwaLessonDetailScreen(
     lesson: HalwaLesson,
+    selectedLanguage: StudyLanguage,
+    onSelectLanguage: (StudyLanguage) -> Unit,
     isCompleted: Boolean,
     onBack: () -> Unit,
     onMarkMastered: () -> Unit
@@ -145,8 +150,33 @@ fun HalwaLessonDetailScreen(
                 }
             }
 
+            // 3-Language Switcher (Hinglish | हिंदी | English)
+            item {
+                LanguageSwitcherBar(
+                    selected = selectedLanguage,
+                    onSelect = onSelectLanguage,
+                    modifier = Modifier.widthIn(max = 680.dp)
+                )
+            }
+
+            // Video Class Button
+            if (lesson.videoSearchQuery.isNotBlank()) {
+                item {
+                    VideoLectureButton(
+                        title = "Watch ${lesson.title} Video",
+                        query = lesson.videoSearchQuery,
+                        modifier = Modifier.widthIn(max = 680.dp)
+                    )
+                }
+            }
+
             // Dil Se Samjho (Desi Real-life Analogy)
             item {
+                val analogyText = when (selectedLanguage) {
+                    StudyLanguage.HINGLISH -> lesson.desiAnalogy
+                    StudyLanguage.HINDI -> lesson.hindiAnalogy.ifBlank { lesson.desiAnalogy }
+                    StudyLanguage.ENGLISH -> lesson.englishAnalogy.ifBlank { lesson.desiAnalogy }
+                }
                 Surface(
                     modifier = Modifier
                         .widthIn(max = 680.dp)
@@ -165,13 +195,17 @@ fun HalwaLessonDetailScreen(
                         ) {
                             Icon(Icons.Rounded.AutoAwesome, null, tint = HalwaAmber, modifier = Modifier.size(18.dp))
                             Text(
-                                text = "DIL SE SAMJHO (ASLI MATLAB)",
+                                text = when (selectedLanguage) {
+                                    StudyLanguage.HINGLISH -> "DIL SE SAMJHO (HINGLISH)"
+                                    StudyLanguage.HINDI -> "दिल से समझो (हिंदी में)"
+                                    StudyLanguage.ENGLISH -> "SIMPLE CONCEPT (ENGLISH)"
+                                },
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = HalwaAmber
                             )
                         }
                         Text(
-                            text = lesson.desiAnalogy,
+                            text = analogyText,
                             style = MaterialTheme.typography.bodyLarge,
                             color = OnHalwaCream
                         )
@@ -250,8 +284,13 @@ fun HalwaLessonDetailScreen(
                                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                                         )
                                     }
+                                    val stepExplanation = when (selectedLanguage) {
+                                        StudyLanguage.HINGLISH -> step.explanation
+                                        StudyLanguage.HINDI -> step.hindiExplanation.ifBlank { step.explanation }
+                                        StudyLanguage.ENGLISH -> step.englishExplanation.ifBlank { step.explanation }
+                                    }
                                     Text(
-                                        text = step.explanation,
+                                        text = stepExplanation,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -317,13 +356,23 @@ fun HalwaLessonDetailScreen(
                     ) {
                         Icon(Icons.Rounded.WarningAmber, null, tint = ErrorRose, modifier = Modifier.size(22.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            val mistakeTitle = when (selectedLanguage) {
+                                StudyLanguage.HINGLISH -> "AKSAR HONE WALI GALTI (BACHNA!)"
+                                StudyLanguage.HINDI -> "अक्सर होने वाली गलती (बचें!)"
+                                StudyLanguage.ENGLISH -> "COMMON MISTAKE TO AVOID"
+                            }
+                            val mistakeBody = when (selectedLanguage) {
+                                StudyLanguage.HINGLISH -> lesson.commonMistake
+                                StudyLanguage.HINDI -> lesson.hindiMistake.ifBlank { lesson.commonMistake }
+                                StudyLanguage.ENGLISH -> lesson.englishMistake.ifBlank { lesson.commonMistake }
+                            }
                             Text(
-                                text = "AKSAR HONE WALI GALTI (BACHNA!)",
+                                text = mistakeTitle,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = ErrorRose
                             )
                             Text(
-                                text = lesson.commonMistake,
+                                text = mistakeBody,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Color(0xFF881337)
                             )
@@ -349,16 +398,105 @@ fun HalwaLessonDetailScreen(
                     ) {
                         Icon(Icons.Rounded.Lightbulb, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            val shortcutTitle = when (selectedLanguage) {
+                                StudyLanguage.HINGLISH -> "SHORTCUT TRICK"
+                                StudyLanguage.HINDI -> "शॉर्टकट ट्रिक"
+                                StudyLanguage.ENGLISH -> "EXAM SHORTCUT"
+                            }
+                            val shortcutBody = when (selectedLanguage) {
+                                StudyLanguage.HINGLISH -> lesson.shortcutTrick
+                                StudyLanguage.HINDI -> lesson.hindiShortcut.ifBlank { lesson.shortcutTrick }
+                                StudyLanguage.ENGLISH -> lesson.englishShortcut.ifBlank { lesson.shortcutTrick }
+                            }
                             Text(
-                                text = "SHORTCUT TRICK",
+                                text = shortcutTitle,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = lesson.shortcutTrick,
+                                text = shortcutBody,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
+                        }
+                    }
+                }
+            }
+
+            // Worked Examples Section (10 Solved Examples)
+            if (lesson.workedExamples.isNotEmpty()) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 680.dp)
+                            .fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = when (selectedLanguage) {
+                                StudyLanguage.HINGLISH -> "Solved Examples (${lesson.workedExamples.size} Examples)"
+                                StudyLanguage.HINDI -> "हल किए गए उदाहरण (${lesson.workedExamples.size} प्रश्न)"
+                                StudyLanguage.ENGLISH -> "Practice Solved Examples (${lesson.workedExamples.size})"
+                            },
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        lesson.workedExamples.forEachIndexed { idx, ex ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, HalwaAmber.copy(alpha = 0.28f))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(26.dp)
+                                                .clip(CircleShape)
+                                                .background(HalwaAmber.copy(alpha = 0.16f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "${idx + 1}",
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = HalwaAmber
+                                            )
+                                        }
+                                        Text(
+                                            text = ex.title,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = ex.detail,
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(10.dp)
+                                        )
+                                    }
+                                    if (ex.hindiNote.isNotBlank() && selectedLanguage != StudyLanguage.ENGLISH) {
+                                        Text(
+                                            text = "💡 ${ex.hindiNote}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

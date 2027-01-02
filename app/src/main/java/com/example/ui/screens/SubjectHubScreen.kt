@@ -88,6 +88,7 @@ fun SubjectHubScreen(
     onToggleBookmark: (String) -> Unit,
     onStartSubjectQuiz: (SubjectId) -> Unit,
     onOpenMathHalwa: () -> Unit,
+    onOpenGrammarLab: () -> Unit,
     onOpenFunZone: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -261,9 +262,50 @@ fun SubjectHubScreen(
                                     color = OnHalwaCream
                                 )
                                 Text(
-                                    text = "Math Halwa Zone kholo — bilkul aasan desi steps & live calculator!",
+                                    text = "Math Halwa Zone kholo — 12 easy lessons, 3 languages & 10+ examples!",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = OnHalwaCream.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Extra Banner specifically for English → jump to dedicated Grammar Lab!
+            if (subjectId == SubjectId.ENGLISH) {
+                item {
+                    Card(
+                        modifier = Modifier
+                            .widthIn(max = 680.dp)
+                            .fillMaxWidth()
+                            .testTag("english_hub_grammar_banner")
+                            .clickable(onClick = onOpenGrammarLab),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF3EEFF)),
+                        border = BorderStroke(1.2.dp, Color(0xFF7C3AED).copy(alpha = 0.45f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = Color(0xFF7C3AED),
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "English Grammar Lab (8 Full Chapters)",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = Color(0xFF2E1065)
+                                )
+                                Text(
+                                    text = "Tenses, Modals, Voice, Speech, Determiners — HI / हिंदी / EN + 96 Examples!",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFF5B21B6)
                                 )
                             }
                         }

@@ -49,15 +49,21 @@ import com.example.ui.AppDestination
 import com.example.ui.BottomTab
 import com.example.ui.StudyViewModel
 import com.example.ui.screens.ChapterReaderScreen
+import com.example.ui.screens.EnglishGrammarLabScreen
 import com.example.ui.screens.FunZoneScreen
+import com.example.ui.screens.GrammarChapterDetailScreen
 import com.example.ui.screens.HalwaLessonDetailScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.LocalVideoPlayerScreen
 import com.example.ui.screens.MathHalwaZoneScreen
 import com.example.ui.screens.QuizHubScreen
 import com.example.ui.screens.QuizPlayScreen
 import com.example.ui.screens.SubjectHubScreen
+import com.example.ui.screens.VideoLibraryScreen
+import com.example.ui.screens.WhiteboardVideoPlayerScreen
 import com.example.ui.theme.Class9GuruTheme
 import com.example.ui.theme.HalwaAmber
+import com.example.video.OfflineVideoManager
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -168,6 +174,8 @@ fun Class9GuruApp(viewModel: StudyViewModel = viewModel()) {
                                         uiState = uiState,
                                         onSubjectClick = { viewModel.navigateTo(AppDestination.SubjectHub(it)) },
                                         onOpenMathHalwa = { viewModel.selectTab(BottomTab.HALWA) },
+                                        onOpenGrammarLab = { viewModel.navigateTo(AppDestination.GrammarLab) },
+                                        onOpenVideos = { viewModel.navigateTo(AppDestination.VideoLibrary) },
                                         onOpenQuiz = { viewModel.selectTab(BottomTab.QUIZ) },
                                         onOpenFunZone = { viewModel.selectTab(BottomTab.FUN) },
                                         onOpenChapter = { viewModel.navigateTo(AppDestination.ChapterReader(it)) }
@@ -178,7 +186,8 @@ fun Class9GuruApp(viewModel: StudyViewModel = viewModel()) {
                                     )
                                     BottomTab.QUIZ -> QuizHubScreen(
                                         uiState = uiState,
-                                        onStartQuiz = { viewModel.navigateTo(AppDestination.QuizPlay(it)) }
+                                        onStartQuiz = { viewModel.navigateTo(AppDestination.QuizPlay(it)) },
+                                        onResetDeck = { viewModel.resetQuizDeck(it) }
                                     )
                                     BottomTab.FUN -> FunZoneScreen(
                                         uiState = uiState,
@@ -197,6 +206,7 @@ fun Class9GuruApp(viewModel: StudyViewModel = viewModel()) {
                             onToggleBookmark = { viewModel.toggleBookmark(it) },
                             onStartSubjectQuiz = { viewModel.navigateTo(AppDestination.QuizPlay(it)) },
                             onOpenMathHalwa = { viewModel.selectTab(BottomTab.HALWA) },
+                            onOpenGrammarLab = { viewModel.navigateTo(AppDestination.GrammarLab) },
                             onOpenFunZone = { viewModel.selectTab(BottomTab.FUN) }
                         )
 
@@ -206,12 +216,15 @@ fun Class9GuruApp(viewModel: StudyViewModel = viewModel()) {
                                 val prog = uiState.chapterProgressMap[chapter.id]
                                 ChapterReaderScreen(
                                     chapter = chapter,
+                                    selectedLanguage = uiState.preferredLanguage,
+                                    onSelectLanguage = { viewModel.selectLanguage(it) },
                                     isBookmarked = prog?.isBookmarked == true,
                                     isCompleted = prog?.isCompleted == true,
                                     onBack = { viewModel.navigateBack() },
                                     onToggleBookmark = { viewModel.toggleBookmark(chapter.id) },
                                     onToggleComplete = { viewModel.toggleChapterComplete(chapter.id) },
                                     onStartQuiz = { viewModel.navigateTo(AppDestination.QuizPlay(it)) },
+                                    onOpenInAppVideo = { chId -> viewModel.navigateTo(AppDestination.WhiteboardPlayer(chId)) },
                                     onMessage = { viewModel.showToast(it) }
                                 )
                             } else {
@@ -224,6 +237,8 @@ fun Class9GuruApp(viewModel: StudyViewModel = viewModel()) {
                             if (lesson != null) {
                                 HalwaLessonDetailScreen(
                                     lesson = lesson,
+                                    selectedLanguage = uiState.preferredLanguage,
+                                    onSelectLanguage = { viewModel.selectLanguage(it) },
                                     isCompleted = uiState.completedHalwaIds.contains(lesson.id),
                                     onBack = { viewModel.navigateBack() },
                                     onMarkMastered = { viewModel.completeHalwaLesson(lesson.id) }
@@ -235,9 +250,84 @@ fun Class9GuruApp(viewModel: StudyViewModel = viewModel()) {
 
                         is AppDestination.QuizPlay -> QuizPlayScreen(
                             subjectId = dest.subjectId,
+                            seenIds = uiState.seenQuizIds,
                             onBack = { viewModel.navigateBack() },
-                            onQuizFinished = { score, total -> viewModel.saveQuizResult(dest.subjectId, score, total) }
+                            onQuizFinished = { score, total, answered ->
+                                viewModel.saveQuizResult(dest.subjectId, score, total, answered)
+                            },
+                            onResetDeck = { viewModel.resetQuizDeck(dest.subjectId) }
                         )
+
+                        is AppDestination.GrammarLab -> EnglishGrammarLabScreen(
+                            selectedLanguage = uiState.preferredLanguage,
+                            onSelectLanguage = { viewModel.selectLanguage(it) },
+                            onBack = { viewModel.navigateBack() },
+                            onOpenChapter = { viewModel.navigateTo(AppDestination.GrammarDetail(it)) },
+                            onStartEnglishQuiz = {
+                                viewModel.navigateTo(AppDestination.QuizPlay(com.example.data.SubjectId.ENGLISH))
+                            }
+                        )
+
+                        is AppDestination.GrammarDetail -> {
+                            val grammarCh = StudyContentCatalog.grammarChapterById(dest.chapterId)
+                            if (grammarCh != null) {
+                                GrammarChapterDetailScreen(
+                                    chapter = grammarCh,
+                                    selectedLanguage = uiState.preferredLanguage,
+                                    onSelectLanguage = { viewModel.selectLanguage(it) },
+                                    onBack = { viewModel.navigateBack() },
+                                    onStartQuiz = { viewModel.navigateTo(AppDestination.QuizPlay(it)) }
+                                )
+                            } else {
+                                LaunchedEffect(dest.chapterId) { viewModel.navigateBack() }
+                            }
+                        }
+
+                        is AppDestination.VideoLibrary -> VideoLibraryScreen(
+                            selectedLanguage = uiState.preferredLanguage,
+                            onSelectLanguage = { viewModel.selectLanguage(it) },
+                            offlineVideos = uiState.offlineVideos,
+                            onOpenWhiteboardPlayer = { chId -> viewModel.navigateTo(AppDestination.WhiteboardPlayer(chId)) },
+                            onOpenLocalVideo = { vidId -> viewModel.navigateTo(AppDestination.LocalVideoPlayer(vidId)) },
+                            onSaveOfflineVideo = { viewModel.saveOfflineVideo(it) },
+                            onDeleteOfflineVideo = { viewModel.deleteOfflineVideo(it) },
+                            onMessage = { viewModel.showToast(it) },
+                            onBack = { viewModel.navigateBack() }
+                        )
+
+                        is AppDestination.WhiteboardPlayer -> {
+                            val chapter = StudyContentCatalog.chapterById(dest.chapterId)
+                            if (chapter != null) {
+                                val expectedId = OfflineVideoManager.generatedVideoId(chapter.id, uiState.preferredLanguage)
+                                val existingVideo = uiState.offlineVideos.find { it.id == expectedId }
+                                WhiteboardVideoPlayerScreen(
+                                    chapter = chapter,
+                                    selectedLanguage = uiState.preferredLanguage,
+                                    onSelectLanguage = { viewModel.selectLanguage(it) },
+                                    existingOfflineVideo = existingVideo,
+                                    onVideoSaved = { viewModel.saveOfflineVideo(it) },
+                                    onPlayOfflineMp4 = { vidId -> viewModel.navigateTo(AppDestination.LocalVideoPlayer(vidId)) },
+                                    onMessage = { viewModel.showToast(it) },
+                                    onBack = { viewModel.navigateBack() }
+                                )
+                            } else {
+                                LaunchedEffect(dest.chapterId) { viewModel.navigateBack() }
+                            }
+                        }
+
+                        is AppDestination.LocalVideoPlayer -> {
+                            val video = uiState.offlineVideos.find { it.id == dest.videoId }
+                            if (video != null) {
+                                LocalVideoPlayerScreen(
+                                    video = video,
+                                    onDelete = { viewModel.deleteOfflineVideo(it) },
+                                    onMessage = { viewModel.showToast(it) },
+                                    onBack = { viewModel.navigateBack() }
+                                )
+                            } else {
+                                LaunchedEffect(dest.videoId) { viewModel.navigateBack() }
+                            }
+                        }
                     }
                 }
             }

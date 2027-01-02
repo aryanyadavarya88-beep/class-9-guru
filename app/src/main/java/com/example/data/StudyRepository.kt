@@ -8,6 +8,8 @@ class StudyRepository(private val dao: StudyDao) {
     val chapterProgressFlow: Flow<List<ChapterProgressEntity>> = dao.observeChapterProgress()
     val halwaProgressFlow: Flow<List<HalwaProgressEntity>> = dao.observeHalwaProgress()
     val quizAttemptsFlow: Flow<List<QuizAttemptEntity>> = dao.observeQuizAttempts()
+    val seenQuizQuestionsFlow: Flow<List<SeenQuizQuestionEntity>> = dao.observeSeenQuizQuestions()
+    val offlineVideosFlow: Flow<List<OfflineVideoEntity>> = dao.observeOfflineVideos()
     val flashcardMasteryFlow: Flow<List<FlashcardMasteryEntity>> = dao.observeFlashcardMastery()
     val userStatsFlow: Flow<UserStatsEntity?> = dao.observeUserStats()
 
@@ -62,6 +64,33 @@ class StudyRepository(private val dao: StudyDao) {
         )
         addXpAndTouchStreak(xp)
         return xp
+    }
+
+    suspend fun markQuestionsSeen(questions: List<QuizQuestion>) {
+        if (questions.isEmpty()) return
+        val now = System.currentTimeMillis()
+        dao.insertSeenQuizQuestions(
+            questions.map { q ->
+                SeenQuizQuestionEntity(
+                    questionId = q.id,
+                    subjectKey = q.subjectId.name,
+                    seenAt = now
+                )
+            }
+        )
+    }
+
+    suspend fun resetSeenQuestions(subjectId: SubjectId?) {
+        if (subjectId == null) dao.clearAllSeenQuestions()
+        else dao.clearSeenForSubject(subjectId.name)
+    }
+
+    suspend fun upsertOfflineVideo(video: OfflineVideoEntity) {
+        dao.upsertOfflineVideo(video)
+    }
+
+    suspend fun deleteOfflineVideo(videoId: String) {
+        dao.deleteOfflineVideo(videoId)
     }
 
     suspend fun setFlashcardMastered(flashcardId: String, mastered: Boolean) {

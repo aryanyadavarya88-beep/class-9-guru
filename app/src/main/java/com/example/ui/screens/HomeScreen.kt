@@ -66,6 +66,8 @@ fun HomeScreen(
     uiState: StudyUiState,
     onSubjectClick: (SubjectId) -> Unit,
     onOpenMathHalwa: () -> Unit,
+    onOpenGrammarLab: () -> Unit,
+    onOpenVideos: () -> Unit,
     onOpenQuiz: () -> Unit,
     onOpenFunZone: () -> Unit,
     onOpenChapter: (String) -> Unit,
@@ -260,6 +262,77 @@ fun HomeScreen(
                             modifier = Modifier
                                 .padding(10.dp)
                                 .size(20.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Dedicated English Grammar Lab + Video Lectures Cards
+        item {
+            Row(
+                modifier = Modifier
+                    .widthIn(max = 680.dp)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Card(
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_grammar_lab_card")
+                        .clickable(onClick = onOpenGrammarLab),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF3EEFF)),
+                    border = BorderStroke(1.2.dp, Color(0xFF7C3AED).copy(alpha = 0.35f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "8 CHAPTERS • 96 EX",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Color(0xFF7C3AED)
+                        )
+                        Text(
+                            text = "Grammar Lab",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Color(0xFF2E1065)
+                        )
+                        Text(
+                            text = "HI • हिंदी • EN mein!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF5B21B6)
+                        )
+                    }
+                }
+                Card(
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_videos_card")
+                        .clickable(onClick = onOpenVideos),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1F2)),
+                    border = BorderStroke(1.2.dp, Color(0xFFDC2626).copy(alpha = 0.35f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "FREE HD CLASSES",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Color(0xFFDC2626)
+                        )
+                        Text(
+                            text = "Video Lectures",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Color(0xFF881337)
+                        )
+                        Text(
+                            text = "Har subject one-shot!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF9F1239)
                         )
                     }
                 }

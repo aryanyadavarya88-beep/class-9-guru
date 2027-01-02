@@ -34,6 +34,28 @@ data class FlashcardMasteryEntity(
     val mastered: Boolean = true
 )
 
+@Entity(tableName = "seen_quiz_questions")
+data class SeenQuizQuestionEntity(
+    @PrimaryKey val questionId: String,
+    val subjectKey: String,
+    val seenAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "offline_videos")
+data class OfflineVideoEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val subjectKey: String,
+    val sourceType: String,
+    val chapterId: String? = null,
+    val localFilePath: String,
+    val sourceUrl: String = "",
+    val fileSizeBytes: Long = 0L,
+    val durationMs: Long = 0L,
+    val languageTag: String = "HI-EN",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 @Entity(tableName = "user_stats")
 data class UserStatsEntity(
     @PrimaryKey val id: Int = 1,

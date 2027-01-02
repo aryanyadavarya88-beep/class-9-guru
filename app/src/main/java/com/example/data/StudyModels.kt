@@ -2,6 +2,24 @@ package com.example.data
 
 import androidx.compose.ui.graphics.Color
 
+enum class StudyLanguage(val label: String, val badge: String) {
+    HINGLISH("Hinglish", "HI-EN"),
+    HINDI("हिंदी", "HI"),
+    ENGLISH("English", "EN")
+}
+
+data class MultiLangText(
+    val hinglish: String,
+    val hindi: String,
+    val english: String
+) {
+    fun get(lang: StudyLanguage): String = when (lang) {
+        StudyLanguage.HINGLISH -> hinglish
+        StudyLanguage.HINDI -> hindi
+        StudyLanguage.ENGLISH -> english
+    }
+}
+
 enum class SubjectId(
     val title: String,
     val hinglishTag: String,
@@ -36,7 +54,7 @@ enum class SubjectId(
     ),
     ENGLISH(
         title = "English",
-        hinglishTag = "Beehive • Poems • Grammar",
+        hinglishTag = "Beehive • Poems • Grammar Lab",
         shortCode = "ENG",
         accentColor = Color(0xFF7C3AED),
         tintColor = Color(0xFFF3EEFF),
@@ -70,6 +88,12 @@ data class ImportantQA(
     val marksTag: String = "3 Marks"
 )
 
+data class SolvedExample(
+    val title: String,
+    val detail: String,
+    val hindiNote: String = ""
+)
+
 data class ChapterNote(
     val id: String,
     val subjectId: SubjectId,
@@ -82,7 +106,13 @@ data class ChapterNote(
     val sections: List<NoteSection>,
     val keyFormulasOrTerms: List<String>,
     val importantQuestions: List<ImportantQA>,
-    val memoryTrick: String
+    val memoryTrick: String,
+    val videoSearchQuery: String = "",
+    val hindiSummary: String = "",
+    val englishSummary: String = "",
+    val hindiTrick: String = "",
+    val englishTrick: String = "",
+    val extraExamples: List<SolvedExample> = emptyList()
 )
 
 enum class HalwaCategory(val label: String) {
@@ -98,7 +128,9 @@ data class HalwaStep(
     val stepNumber: Int,
     val title: String,
     val explanation: String,
-    val mathLine: String
+    val mathLine: String,
+    val hindiExplanation: String = "",
+    val englishExplanation: String = ""
 )
 
 data class HalwaLesson(
@@ -113,7 +145,54 @@ data class HalwaLesson(
     val steps: List<HalwaStep>,
     val commonMistake: String,
     val shortcutTrick: String,
-    val miniQuiz: List<QuizQuestion>
+    val miniQuiz: List<QuizQuestion>,
+    val hindiAnalogy: String = "",
+    val englishAnalogy: String = "",
+    val hindiMistake: String = "",
+    val englishMistake: String = "",
+    val hindiShortcut: String = "",
+    val englishShortcut: String = "",
+    val workedExamples: List<SolvedExample> = emptyList(),
+    val videoSearchQuery: String = ""
+)
+
+data class GrammarExample(
+    val sentence: String,
+    val explanationHinglish: String,
+    val explanationHindi: String,
+    val explanationEnglish: String
+)
+
+data class GrammarRuleBlock(
+    val ruleTitle: String,
+    val formula: String,
+    val hinglish: String,
+    val hindi: String,
+    val english: String
+)
+
+data class GrammarChapter(
+    val id: String,
+    val number: Int,
+    val title: String,
+    val subtitle: String,
+    val badge: String,
+    val intro: MultiLangText,
+    val rules: List<GrammarRuleBlock>,
+    val examples: List<GrammarExample>,
+    val commonMistake: MultiLangText,
+    val memoryHack: MultiLangText,
+    val videoSearchQuery: String
+)
+
+data class VideoTopicItem(
+    val id: String,
+    val subjectId: SubjectId,
+    val title: String,
+    val channelHint: String,
+    val languageTag: String,
+    val durationHint: String,
+    val searchQuery: String
 )
 
 data class QuizQuestion(
